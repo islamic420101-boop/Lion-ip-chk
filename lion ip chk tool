@@ -1,0 +1,157 @@
+<!--
+Filename: index.html
+Description: Single-file IP Check Tool (client-side). Uses ipapi.co for geolocation.
+Note: ipapi.co free tier has rate limits. Replace with your preferred API if needed.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IP Check Tool — Simple & Legal</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;}
+    body{max-width:880px;margin:28px auto;padding:18px;background:#f7f9fb;border-radius:12px;color:#111}
+    header{display:flex;align-items:center;gap:12px}
+    h1{margin:0;font-size:20px}
+    .card{background:white;padding:16px;border-radius:10px;box-shadow:0 6px 18px rgba(20,30,60,0.06);margin-top:16px}
+    .muted{color:#556; font-size:13px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+    label{display:block;font-size:13px;margin-bottom:6px}
+    input[type=text]{width:100%;padding:10px;border-radius:8px;border:1px solid #e3e7ee}
+    button{padding:10px 12px;border-radius:8px;border:0;background:#0b74ff;color:white;cursor:pointer}
+    pre{background:#0b1a2b;color:#e6f0ff;padding:12px;border-radius:8px;overflow:auto}
+    footer{margin-top:16px;font-size:13px;color:#444}
+    .tag{display:inline-block;background:#eef6ff;color:#035; padding:6px 8px;border-radius:8px;font-weight:600}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="tag">IP Check</div>
+    <div>
+      <h1>IP Check Tool — Visitor & Lookup</h1>
+      <div class="muted">Simple, client-side, ready for GitHub + Vercel. Respects privacy — see legal notes.</div>
+    </div>
+  </header>
+
+  <section class="card">
+    <strong>Your current IP & info</strong>
+    <div id="visitor-area" style="margin-top:10px">
+      <div class="muted">Loading your IP info...</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <strong>Lookup any IP address</strong>
+    <div style="margin-top:10px">
+      <label for="ip-input">Enter IPv4 or IPv6 (or leave blank to check your IP)</label>
+      <div style="display:flex;gap:8px">
+        <input id="ip-input" type="text" placeholder="e.g. 8.8.8.8 or 2607:f8b0:4005:805::200e">
+        <button id="lookup-btn">Lookup</button>
+      </div>
+      <div id="lookup-result" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <strong>Raw JSON response</strong>
+    <pre id="raw-json">-</pre>
+  </section>
+
+  <section class="card">
+    <strong>Privacy & legal checklist</strong>
+    <ul>
+      <li>Do not log or store IPs without user consent where local law requires consent (GDPR considerations). Provide a privacy policy if you store or process IPs.</li>
+      <li>Display a clear purpose for collecting IP (e.g., diagnostics, geolocation to show local content).</li>
+      <li>Rate limits: third-party APIs have limits. Consider caching on a backend if needed.</li>
+      <li>Do not use this tool for unlawful tracking, harassment, or intrusion. Use only for benign and allowed purposes.</li>
+      <li>If you add server-side logging, provide a retention policy and secure access controls.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <div class="muted">Ready to deploy: push this file to a GitHub repo and connect the repo on Vercel (New Project → Import GitHub repo → Deploy).</div>
+  </footer>
+
+<script>
+// Simple client-side IP lookup using ipapi.co (public endpoint). Replace with your API if needed.
+const API_ROOT = 'https://ipapi.co';
+
+async function fetchIPInfo(ip){
+  try{
+    const url = ip ? `${API_ROOT}/${encodeURIComponent(ip)}/json/` : `${API_ROOT}/json/`;
+    const resp = await fetch(url, {cache: 'no-store'});
+    if(!resp.ok) throw new Error('Network response not ok: ' + resp.status);
+    const data = await resp.json();
+    return data;
+  }catch(e){
+    return {error: true, message: e.message};
+  }
+}
+
+function renderVisitor(data){
+  const area = document.getElementById('visitor-area');
+  if(data.error){
+    area.innerHTML = `<div class="muted">Error: ${escapeHtml(data.message)}</div>`;
+    return;
+  }
+  const html = `
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div><strong>IP:</strong> ${escapeHtml(data.ip || '—')}</div>
+      <div><strong>City:</strong> ${escapeHtml(data.city || '—')}</div>
+      <div><strong>Region:</strong> ${escapeHtml(data.region || '—')}</div>
+      <div><strong>Country:</strong> ${escapeHtml(data.country_name || data.country || '—')}</div>
+      <div><strong>ISP:</strong> ${escapeHtml(data.org || '—')}</div>
+    </div>
+  `;
+  area.innerHTML = html;
+  document.getElementById('raw-json').textContent = JSON.stringify(data, null, 2);
+}
+
+function renderLookup(data){
+  const area = document.getElementById('lookup-result');
+  if(data.error){
+    area.innerHTML = `<div class="muted">Error: ${escapeHtml(data.message)}</div>`;
+    document.getElementById('raw-json').textContent = JSON.stringify(data, null, 2);
+    return;
+  }
+  area.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start">
+      <div><strong>IP</strong><div>${escapeHtml(data.ip||'—')}</div></div>
+      <div><strong>Country</strong><div>${escapeHtml(data.country_name||'—')}</div></div>
+      <div><strong>Region</strong><div>${escapeHtml(data.region||'—')}</div></div>
+      <div><strong>City</strong><div>${escapeHtml(data.city||'—')}</div></div>
+      <div style="grid-column:1 / -1"><strong>ISP / Org</strong><div>${escapeHtml(data.org||'—')}</div></div>
+      <div style="grid-column:1 / -1"><strong>Latitude,Longitude</strong><div>${escapeHtml((data.latitude||data.lat||'') + ',' + (data.longitude||data.lon||''))}</div></div>
+    </div>
+  `;
+  document.getElementById('raw-json').textContent = JSON.stringify(data, null, 2);
+}
+
+function escapeHtml(s){
+  if(!s && s!==0) return '';
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;');
+}
+
+// initial load - fetch visitor IP info
+fetchIPInfo().then(renderVisitor);
+
+// lookup handler
+const lookupBtn = document.getElementById('lookup-btn');
+lookupBtn.addEventListener('click', async ()=>{
+  const ip = document.getElementById('ip-input').value.trim();
+  document.getElementById('lookup-result').innerHTML = '<div class="muted">Looking up…</div>';
+  const data = await fetchIPInfo(ip || null);
+  renderLookup(data);
+});
+
+// allow Enter key on input
+document.getElementById('ip-input').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ lookupBtn.click(); } });
+</script>
+</body>
+</html>
